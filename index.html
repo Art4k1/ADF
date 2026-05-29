@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ЧАЭС — Щит управления, Блок №4</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root {
+  --g: #00ff41; --gd: #009920; --gk: #003308; --gg: rgba(0,255,65,.25);
+  --a: #ff9900; --r: #ff2200; --bg: #04080a; --pn: #060e0a; --bd: #112a14;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;}
+body{
+  background:var(--bg);color:var(--g);
+  font-family:'Share Tech Mono',monospace;
+  cursor:crosshair;
+}
+
+/* ─── CRT OVERLAY ─── */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:900;
+  background:repeating-linear-gradient(0deg,transparent,transparent 1px,rgba(0,0,0,.18) 1px,rgba(0,0,0,.18) 2px);
+}
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:899;
+  background:radial-gradient(ellipse 120% 120% at 50% 50%,transparent 55%,rgba(0,0,0,.75) 100%);
+}
+.scanline{
+  position:fixed;top:-4px;left:0;right:0;height:4px;z-index:901;pointer-events:none;
+  background:linear-gradient(to bottom,transparent,rgba(0,255,65,.06),transparent);
+  animation:scan 9s linear infinite;
+}
+@keyframes scan{0%{top:-4px}100%{top:100vh}}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes pulse-a{0%,100%{opacity:.7;box-shadow:0 0 4px var(--a)}50%{opacity:1;box-shadow:0 0 14px var(--a),0 0 28px rgba(255,153,0,.4)}}
+@keyframes pulse-r{0%,100%{box-shadow:0 0 6px var(--r)}50%{box-shadow:0 0 20px var(--r),0 0 40px rgba(255,34,0,.5)}}
+@keyframes glitch{
+  0%,95%,100%{transform:translate(0)}
+  96%{transform:translate(-2px,1px)}
+  97%{transform:translate(2px,-1px)}
+  98%{transform:translate(-1px,0)}
+}
+@keyframes flkr{0%,100%{opacity:1}93%{opacity:1}94%{opacity:.82}96%{opacity:1}97%{opacity:.9}98%{opacity:1}}
+@keyframes dotpulse{0%,100%{opacity:.2}50%{opacity:1}}
+
+.wrap{
+  display:grid;
+  grid-template-rows:auto auto auto 1fr auto;
+  height:100vh;gap:6px;padding:6px;
+  animation:flkr 12s infinite,glitch 20s infinite;
+}
+
+/* ─── HEADER ─── */
+.hdr{
+  border:1px solid var(--bd);background:var(--pn);padding:8px 18px;
+  display:flex;align-items:center;justify-content:space-between;position:relative;overflow:hidden;
+}
+.hdr::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent 0%,var(--g) 50%,transparent 100%);
+}
+.hdr::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--gk),transparent);
+}
+.hdr-left{font-family:'VT323',monospace;font-size:24px;letter-spacing:3px;line-height:1.2;}
+.hdr-left .star{color:var(--r);text-shadow:0 0 10px var(--r);}
+.hdr-left .main{text-shadow:0 0 18px var(--g),0 0 36px var(--gg);}
+.hdr-left small{display:block;font-size:10px;letter-spacing:3px;color:var(--gd);}
+.hdr-mid{text-align:center;}
+.hdr-mid h2{font-family:'VT323',monospace;font-size:18px;letter-spacing:4px;color:var(--gd);}
+.hdr-mid p{font-size:9px;letter-spacing:2px;color:#005515;margin-top:2px;}
+.hdr-right{text-align:right;}
+#clock{font-family:'VT323',monospace;font-size:38px;letter-spacing:4px;text-shadow:0 0 20px var(--g),0 0 40px var(--gg);line-height:1;}
+.date-str{font-size:10px;letter-spacing:2px;color:var(--gd);margin-top:2px;}
+#alert-badge{
+  display:inline-block;margin-top:5px;padding:3px 10px;font-size:10px;
+  letter-spacing:2px;border:1px solid var(--a);color:var(--a);
+  animation:pulse-a 2.5s infinite;
+}
+
+/* ─── GAUGES ─── */
+.gauges{
+  display:flex;gap:6px;border:1px solid var(--bd);background:var(--pn);padding:10px 14px;
+}
+.gc{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  border:1px solid var(--bd);background:rgba(0,20,5,.4);padding:8px 6px 6px;position:relative;
+  transition:border-color .3s;
+}
+.gc:hover{border-color:var(--gd);}
+.gc::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:var(--gk);}
+.gc-lbl{font-size:8px;letter-spacing:2px;color:var(--gd);margin-bottom:4px;text-align:center;}
+.gc svg{width:108px;height:72px;overflow:visible;}
+.gc-val{font-family:'VT323',monospace;font-size:28px;line-height:1;margin-top:2px;}
+.gc-unit{font-size:7px;letter-spacing:1px;color:var(--gd);margin-top:1px;text-align:center;}
+
+/* ─── WARNINGS ─── */
+.warns{
+  border:1px solid var(--bd);background:var(--pn);padding:8px 14px;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.warns-lbl{font-size:9px;letter-spacing:2px;color:var(--gd);margin-right:4px;white-space:nowrap;}
+.led{
+  display:flex;align-items:center;gap:5px;font-size:8px;letter-spacing:1px;
+  padding:3px 9px;border:1px solid;white-space:nowrap;
+}
+.led .dot{width:7px;height:7px;border-radius:50%;}
+.led.ok{border-color:var(--gk);color:var(--gd);}
+.led.ok .dot{background:var(--gd);box-shadow:0 0 3px var(--gd);}
+.led.warn{border-color:var(--a);color:var(--a);animation:pulse-a 2s infinite;}
+.led.warn .dot{background:var(--a);box-shadow:0 0 6px var(--a);}
+.led.crit{border-color:var(--r);color:var(--r);animation:pulse-r .7s infinite;}
+.led.crit .dot{background:var(--r);box-shadow:0 0 8px var(--r);}
+.led.off{border-color:#111;color:#1a1a1a;}
+.led.off .dot{background:#111;}
+.shift-info{margin-left:auto;font-size:8px;color:var(--gd);letter-spacing:1px;text-align:right;}
+
+/* ─── MAIN AREA ─── */
+.main{display:flex;gap:6px;min-height:0;}
+
+/* ─── TERMINAL ─── */
+.term{
+  flex:1;display:flex;flex-direction:column;min-height:0;
+  border:1px solid var(--bd);background:var(--pn);
+}
+.term-hdr{
+  padding:7px 14px;border-bottom:1px solid var(--bd);
+  display:flex;justify-content:space-between;align-items:center;
+  background:rgba(0,25,8,.6);flex-shrink:0;
+}
+.term-title{font-family:'VT323',monospace;font-size:15px;letter-spacing:3px;}
+.term-meta{font-size:9px;letter-spacing:1px;color:var(--gd);}
+.term-body{
+  flex:1;padding:10px 14px;overflow-y:auto;
+  font-size:13px;line-height:1.65;min-height:0;
+}
+.term-body::-webkit-scrollbar{width:4px;}
+.term-body::-webkit-scrollbar-track{background:var(--bg);}
+.term-body::-webkit-scrollbar-thumb{background:var(--gk);}
+
+.ms{color:var(--gd);font-size:11px;border-left:2px solid var(--gk);padding-left:8px;margin:3px 0;}
+.mu{color:var(--a);margin:7px 0;}
+.mu .pfx{color:rgba(255,153,0,.6);font-size:10px;}
+.mai{color:var(--g);margin:7px 0;text-shadow:0 0 8px rgba(0,255,65,.35);}
+.mai .pfx{color:var(--gd);font-size:10px;}
+.mw{color:var(--r);border-left:2px solid var(--r);padding-left:8px;margin:3px 0;font-size:11px;}
+.cursor{display:inline-block;width:7px;height:13px;background:var(--g);vertical-align:middle;animation:blink .9s infinite;margin-left:1px;}
+.ldots span{animation:dotpulse 1.4s infinite both;}
+.ldots span:nth-child(2){animation-delay:.22s;}
+.ldots span:nth-child(3){animation-delay:.44s;}
+
+/* ─── INPUT ─── */
+.inp-area{
+  padding:9px 14px;border-top:1px solid var(--bd);
+  display:flex;align-items:center;gap:8px;background:rgba(0,15,5,.7);flex-shrink:0;
+}
+.inp-prompt{color:var(--a);font-size:13px;letter-spacing:1px;white-space:nowrap;}
+.inp-field{
+  flex:1;background:transparent;border:none;border-bottom:1px solid var(--gk);
+  color:var(--g);font-family:'Share Tech Mono',monospace;font-size:13px;
+  outline:none;padding:4px 2px;caret-color:var(--g);
+}
+.inp-field::placeholder{color:#004410;}
+.inp-field:focus{border-bottom-color:var(--gd);}
+.send-btn{
+  background:transparent;border:1px solid var(--gd);color:var(--gd);
+  font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;
+  padding:6px 14px;cursor:pointer;transition:all .2s;white-space:nowrap;
+}
+.send-btn:hover:not(:disabled){background:rgba(0,255,65,.08);border-color:var(--g);color:var(--g);box-shadow:0 0 12px var(--gg);}
+.send-btn:disabled{opacity:.25;cursor:not-allowed;}
+
+/* ─── SIDEBAR ─── */
+.sidebar{width:188px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
+.sb-panel{border:1px solid var(--bd);background:var(--pn);padding:10px 12px;}
+.sb-title{
+  font-family:'VT323',monospace;font-size:13px;letter-spacing:2px;color:var(--gd);
+  border-bottom:1px solid var(--bd);padding-bottom:5px;margin-bottom:7px;
+}
+.dr{display:flex;justify-content:space-between;align-items:baseline;margin:3px 0;font-size:9px;}
+.dk{color:var(--gd);letter-spacing:1px;}
+.dv{font-family:'VT323',monospace;font-size:18px;color:var(--g);text-shadow:0 0 5px rgba(0,255,65,.4);}
+.dv.warn{color:var(--a);}
+.dv.crit{color:var(--r);animation:blink .9s infinite;}
+.sb-txt{font-size:8px;color:var(--gd);line-height:1.7;letter-spacing:.5px;}
+.sb-txt .hl{color:var(--a);}
+.sb-txt .dim{color:#004412;}
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+<div class="wrap">
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="hdr-left">
+    <span class="star">★</span>
+    <span class="main"> ЧАЭС им. В.И. ЛЕНИНА </span>
+    <span class="star">★</span>
+    <small>ЩНИТ УПРАВЛЕНИЯ · ЭНЕРГОБЛОК №4</small>
+  </div>
+  <div class="hdr-mid">
+    <h2>ПУЛЬТ УПРАВЛЕНИЯ РЕАКТОРОМ</h2>
+    <p>РБМК-1000 · НОМ. МОЩНОСТЬ 3200 МВт(т) · ПРОП.77.АЭС.1986</p>
+  </div>
+  <div class="hdr-right">
+    <div id="clock">01:23:47</div>
+    <div class="date-str">26 АПРЕЛЯ 1986</div>
+    <div id="alert-badge">ИСПЫТАНИЕ ТГ-8 №5</div>
+  </div>
+</div>
+
+<!-- INSTRUMENTS -->
+<div class="gauges">
+  <!-- Power -->
+  <div class="gc">
+    <div class="gc-lbl">МОЩНОСТЬ РЕАКТОРА</div>
+    <svg viewBox="0 0 108 72"><path d="M 9 66 A 48 48 0 0 1 99 66" stroke="#0a2810" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path id="arc-p" d="M 9 66 A 48 48 0 0 1 9 66" stroke="#00ff41" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <line id="ndl-p" x1="54" y1="66" x2="9" y2="66" stroke="#00ff41" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="54" cy="66" r="5" fill="#00ff41" stroke="#060e0a" stroke-width="1.5"/>
+    <text x="6" y="72" fill="#003d0f" font-size="6.5" font-family="monospace">0</text>
+    <text x="95" y="72" fill="#003d0f" font-size="6.5" font-family="monospace">MAX</text>
+    <text x="47" y="16" fill="#003d0f" font-size="6.5" font-family="monospace">50%</text></svg>
+    <div class="gc-val" id="v-p">7</div>
+    <div class="gc-unit">% МВт ТЕПЛОВЫХ</div>
+  </div>
+  <!-- Temperature -->
+  <div class="gc">
+    <div class="gc-lbl">ТЕМП. ТЕПЛОНОСИТЕЛЯ</div>
+    <svg viewBox="0 0 108 72"><path d="M 9 66 A 48 48 0 0 1 99 66" stroke="#0a2810" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path id="arc-t" d="M 9 66 A 48 48 0 0 1 9 66" stroke="#00ff41" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <line id="ndl-t" x1="54" y1="66" x2="9" y2="66" stroke="#00ff41" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="54" cy="66" r="5" fill="#00ff41" stroke="#060e0a" stroke-width="1.5"/>
+    <text x="4" y="72" fill="#003d0f" font-size="6.5" font-family="monospace">260</text>
+    <text x="90" y="72" fill="#003d0f" font-size="6.5" font-family="monospace">330</text>
+    <text x="47" y="16" fill="#003d0f" font-size="6.5" font-family="monospace">295</text></svg>
+    <div class="gc-val" id="v-t">284</div>
+    <div class="gc-unit">°C ПЕРВЫЙ КОНТУР</div>
+  </div>
+  <!-- Pressure -->
+  <div class="gc">
+    <div class="gc-lbl">ДАВЛЕНИЕ КОНТУР-1</div>
+    <svg viewBox="0 0 108 72"><path d="M 9 66 A 48 48 0 0 1 99 66" stroke="#0a2810" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path id="arc-pr" d="M 9 66 A 48 48 0 0 1 9 66" stroke="#00ff41" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <line id="ndl-pr" x1="54" y1="66" x2="9" y2="66" stroke="#00ff41" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="54" cy="66" r="5" fill="#00ff41" stroke="#060e0a" stroke-width="1.5"/>
+    <text x="4" y="72" fill="#003d0f" font-size="6.5" font-family="monospace">55</text>
+    <text x="92" y="72" fill="#003d0f" font-size="6.5" font-family="monospace">80</text>
+    <text x="47" y="16" fill="#003d0f" font-size="6.5" font-family="monospace">65</text></svg>
+    <div class="gc-val" id="v-pr">65.4</div>
+    <div class="gc-unit">кгс/см² (норма 65)</div>
+  </div>
+  <!-- OZR -->
+  <div class="gc">
+    <div class="gc-lbl">ОЗР РЕАКТИВНОСТИ</div>
+    <svg viewBox="0 0 108 72">
+    <!-- Red zone bg -->
+    <path d="M 9 66 A 48 48 0 0 1 57 18" stroke="#2a0800" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <!-- Normal zone bg -->
+    <path d="M 57 18 A 48 48 0 0 1 99 66" stroke="#0a2810" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path id="arc-o" d="M 9 66 A 48 48 0 0 1 9 66" stroke="#ff9900" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <line id="ndl-o" x1="54" y1="66" x2="9" y2="66" stroke="#ff9900" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="54" cy="66" r="5" fill="#ff9900" stroke="#060e0a" stroke-width="1.5"/>
+    <!-- Danger marker -->
+    <line x1="57" y1="14" x2="52" y2="6" stroke="#ff2200" stroke-width="1" stroke-dasharray="2,1.5"/>
+    <text x="32" y="7" fill="#ff2200" font-size="5.5" font-family="monospace">МИН.15</text>
+    <text x="4" y="72" fill="#003d0f" font-size="6.5" font-family="monospace">0</text>
+    <text x="92" y="72" fill="#003d0f" font-size="6.5" font-family="monospace">30</text></svg>
+    <div class="gc-val" style="color:var(--a)" id="v-o">8</div>
+    <div class="gc-unit" style="color:var(--a)">стержней ▼ НИЖЕ МИН</div>
+  </div>
+  <!-- GCN -->
+  <div class="gc">
+    <div class="gc-lbl">РАСХОД ГЦН</div>
+    <svg viewBox="0 0 108 72"><path d="M 9 66 A 48 48 0 0 1 99 66" stroke="#0a2810" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path id="arc-g" d="M 9 66 A 48 48 0 0 1 9 66" stroke="#00ff41" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <line id="ndl-g" x1="54" y1="66" x2="9" y2="66" stroke="#00ff41" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="54" cy="66" r="5" fill="#00ff41" stroke="#060e0a" stroke-width="1.5"/>
+    <text x="4" y="72" fill="#003d0f" font-size="6.5" font-family="monospace">20</text>
+    <text x="90" y="72" fill="#003d0f" font-size="6.5" font-family="monospace">40</text>
+    <text x="47" y="16" fill="#003d0f" font-size="6.5" font-family="monospace">30</text></svg>
+    <div class="gc-val" id="v-g">28.4</div>
+    <div class="gc-unit">тыс.м³/ч · 8/8 ГЦН</div>
+  </div>
+</div>
+
+<!-- WARNING LIGHTS -->
+<div class="warns">
+  <span class="warns-lbl">СИГНАЛИЗАЦИЯ ▐</span>
+  <div class="led warn" id="led-ozr"><div class="dot"></div>ОЗР МАЛО</div>
+  <div class="led ok"   id="led-az" ><div class="dot"></div>АЗ-5 НОРМА</div>
+  <div class="led warn" id="led-pw" ><div class="dot"></div>МОЩН. 200 МВт</div>
+  <div class="led ok"   id="led-tp" ><div class="dot"></div>ТЕМПЕРАТУРА</div>
+  <div class="led ok"   id="led-pr" ><div class="dot"></div>ДАВЛЕНИЕ</div>
+  <div class="led ok"   id="led-gc" ><div class="dot"></div>ГЦН ×8</div>
+  <div class="led off"  id="led-st" ><div class="dot"></div>ПАРООБРАЗОВАНИЕ</div>
+  <div class="led off"  id="led-em" ><div class="dot"></div>АВАР. СИГНАЛ</div>
+  <div class="shift-info">СМЕНА: АКИМОВ А.Ф. · НАЧ.СМЕНЫ: ДЯТЛОВ А.С.<br>ДАТА ПУСКА: 25.04.1986 · ПРОГРАММА №681-Б</div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <!-- TERMINAL -->
+  <div class="term">
+    <div class="term-hdr">
+      <span class="term-title">▌ ОПЕРАТИВНЫЙ ЖУРНАЛ — СВЯЗЬ</span>
+      <span class="term-meta">ТЕРМИНАЛ АИС-4 · ОНЛАЙН</span>
+      <span class="term-meta" id="msg-cnt" style="color:var(--a)">ЗАПИСЕЙ: 0</span>
+    </div>
+    <div class="term-body" id="terminal"></div>
+    <div class="inp-area">
+      <span class="inp-prompt">КОМАНДА ► </span>
+      <input class="inp-field" id="usr-in" type="text" placeholder="введите команду, запрос или переговоры…" autocomplete="off" spellcheck="false"/>
+      <button class="send-btn" id="snd-btn" onclick="sendMsg()">ПЕРЕДАТЬ</button>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sb-panel">
+      <div class="sb-title">▐ РУ-4 / РБМК-1000</div>
+      <div class="dr"><span class="dk">СОСТОЯНИЕ</span><span class="dv warn">РАБОТА</span></div>
+      <div class="dr"><span class="dk">МОЩНОСТЬ</span><span class="dv warn" id="sb-pw">200МВт</span></div>
+      <div class="dr"><span class="dk">ОЗР</span><span class="dv crit" id="sb-oz">8 стрж</span></div>
+      <div class="dr"><span class="dk">ТЕМП.</span><span class="dv" id="sb-tp">284°C</span></div>
+      <div class="dr"><span class="dk">ДАВЛ.</span><span class="dv" id="sb-pr">65.4</span></div>
+      <div class="dr"><span class="dk">ГЦН</span><span class="dv">8/8</span></div>
+      <div class="dr"><span class="dk">СТЕРЖНИ АЗ</span><span class="dv warn">167/211</span></div>
+    </div>
+    <div class="sb-panel">
+      <div class="sb-title">▐ ПЕРСОНАЛ</div>
+      <div class="sb-txt">
+        <span class="dim">НАЧ. СМЕНЫ:</span><br>ДЯТЛОВ А.С.<br><br>
+        <span class="dim">СТ.ОП. РО:</span><br>АКИМОВ А.Ф.<br><br>
+        <span class="dim">СИУР:</span><br>ТОПТУНОВ Л.Ф.<br><br>
+        <span class="dim">ПРОГРАММА:</span><br><span class="hl">ИСП. ТГ-8 №5</span><br>
+        <span class="dim">Утв. Фомин Н.М.</span>
+      </div>
+    </div>
+    <div class="sb-panel">
+      <div class="sb-title">▐ ОПЕРАЦИЯ</div>
+      <div class="sb-txt">
+        ИСПЫТАНИЕ ВЫБЕГА<br>РОТОРА ТГ №8<br>ПРИ ОТКЛЮЧЕНИИ<br>ПАРОПИТАНИЯ<br><br>
+        <span class="dim">СТАРТ ИСПЫТАНИЯ</span><br><span class="hl">→ ОЖИДАНИЕ</span><br><br>
+        <span class="dim">КЛАПАН СТОПОРНЫЙ</span><br>ЗАКРЫТ ≈01:23
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+/* ─── CLOCK ─── */
+let secs = 3600 + 23*60 + 47;
+function tickClock(){
+  secs++;
+  const h=String(Math.floor(secs/3600)%24).padStart(2,'0');
+  const m=String(Math.floor(secs%3600/60)).padStart(2,'0');
+  const s=String(secs%60).padStart(2,'0');
+  document.getElementById('clock').textContent=h+':'+m+':'+s;
+}
+setInterval(tickClock,1000);
+
+/* ─── GAUGE ENGINE ─── */
+const GS={
+  p:{v:7,  min:0,  max:100, noise:.35, color:'#00ff41', unit:id=>`${Math.round(GS.p.v+rnd(GS.p.noise))}`,       sid:'v-p',  sbid:'sb-pw', sbfmt:v=>`${Math.round(v)}МВт`},
+  t:{v:284,min:260,max:330, noise:.6,  color:'#00ff41', unit:null, sid:'v-t',  sbid:'sb-tp', sbfmt:v=>`${v.toFixed(0)}°C`},
+  pr:{v:65.4,min:55,max:80,noise:.12, color:'#00ff41', unit:null, sid:'v-pr', sbid:'sb-pr', sbfmt:v=>`${v.toFixed(1)}`},
+  o:{v:8,  min:0,  max:30,  noise:.18, color:'#ff9900', unit:null, sid:'v-o',  sbid:'sb-oz', sbfmt:v=>`${Math.round(v)} стрж`},
+  g:{v:28.4,min:20,max:40, noise:.22, color:'#00ff41', unit:null, sid:'v-g',  sbid:null,    sbfmt:null}
+};
+const GID={p:'ndl-p',t:'ndl-t',pr:'ndl-pr',o:'ndl-o',g:'ndl-g'};
+const AID={p:'arc-p',t:'arc-t',pr:'arc-pr',o:'arc-o',g:'arc-g'};
+
+function rnd(n){return (Math.random()-.5)*n*2;}
+
+function setGauge(key,val){
+  const g=GS[key];
+  const pct=Math.max(0,Math.min(1,(val-g.min)/(g.max-g.min)));
+  const ang=(180-pct*180)*Math.PI/180;
+  const cx=54,cy=66,r=48,rn=40;
+  const nx=cx+rn*Math.cos(ang), ny=cy-rn*Math.sin(ang);
+  const ax=cx+r*Math.cos(ang),  ay=cy-r*Math.sin(ang);
+  const ndl=document.getElementById(GID[key]);
+  const arc=document.getElementById(AID[key]);
+  if(ndl){ndl.setAttribute('x2',nx.toFixed(1));ndl.setAttribute('y2',ny.toFixed(1));}
+  if(arc&&pct>0.002){
+    arc.setAttribute('d',`M 9 66 A ${r} ${r} 0 ${pct>.5?1:0} 1 ${ax.toFixed(1)} ${ay.toFixed(1)}`);
+  }
+}
+
+function animGauges(){
+  for(const[k,g] of Object.entries(GS)){
+    const disp=g.v+rnd(g.noise);
+    setGauge(k,disp);
+    const el=document.getElementById(g.sid);
+    if(el) el.textContent=Number.isInteger(g.v)?Math.round(disp).toString():disp.toFixed(1);
+    if(g.sbid){
+      const sb=document.getElementById(g.sbid);
+      if(sb&&g.sbfmt) sb.textContent=g.sbfmt(disp);
+    }
+  }
+}
+for(const k of Object.keys(GS)) setGauge(k,GS[k].v);
+setInterval(animGauges,200);
+
+/* ─── TERMINAL ─── */
+let msgCnt=0;
+const term=document.getElementById('terminal');
+
+function ts(){
+  const h=String(Math.floor(secs/3600)%24).padStart(2,'0');
+  const m=String(Math.floor(secs%3600/60)).padStart(2,'0');
+  const s=String(secs%60).padStart(2,'0');
+  return `${h}:${m}:${s}`;
+}
+function incCnt(){
+  msgCnt++;
+  document.getElementById('msg-cnt').textContent=`ЗАПИСЕЙ: ${msgCnt}`;
+}
+function scrollDown(){term.scrollTop=term.scrollHeight;}
+function addLine(cls,html){
+  const d=document.createElement('div');
+  d.className=cls;d.innerHTML=html;
+  term.appendChild(d);scrollDown();incCnt();return d;
+}
+
+/* typewriter — safe, handles \n */
+function typeWrite(div,text,speed=14){
+  return new Promise(res=>{
+    const span=document.createElement('span');
+    const cur=document.createElement('span');
+    cur.className='cursor';
+    div.appendChild(span);div.appendChild(cur);
+    let i=0;
+    function tick(){
+      if(i<text.length){
+        const ch=text[i++];
+        if(ch==='\n'){span.appendChild(document.createElement('br'));}
+        else{
+          const last=span.lastChild;
+          if(last&&last.nodeType===3){last.textContent+=ch;}
+          else{span.appendChild(document.createTextNode(ch));}
+        }
+        scrollDown();
+        const delay=speed+(ch==='.'||ch==='!'||ch==='?'?speed*4:0)+(Math.random()*8);
+        setTimeout(tick,delay);
+      } else {cur.remove();res();}
+    }
+    tick();
+  });
+}
+
+/* ─── AI ─── */
+const history=[];
+const SYSTEM=`Ты — старший оператор реакторного отделения (СИУРа) 4-го энергоблока Чернобыльской АЭС им. В.И. Ленина. Тебя зовут Акимов Александр Фёдорович, 33 года. Начальник смены — Дятлов Анатолий Степанович (он давит на тебя продолжать испытание вопреки опасениям).
+
+ДАТА И ВРЕМЯ: 26 апреля 1986 года, 01:23 ночи.
+РЕАКТОР: РБМК-1000, номинальная мощность 3200 МВт(т).
+
+КРИТИЧЕСКОЕ СОСТОЯНИЕ РЕАКТОРА:
+- Тепловая мощность: ~200 МВт(т) — значительно ниже минимума 700 МВт для испытания
+- ОЗР: ~8 стержней-поглотителей — НИЖЕ допустимого минимума в 15 (грубое нарушение ОР-1973)
+- Подключено 8 ГЦН (повышенный паровой коэффициент реактивности — нестабильность)
+- Заблокированы сигналы защиты по уровню воды и паровому давлению
+- Реактор находится в иодной яме (ксеноновое отравление) — крайне нестабилен
+- Стопорный клапан турбогенератора №8 только что закрыт — испытание идёт
+
+ХАРАКТЕР: Ты профессионал, но нервничаешь. Ты знаешь что ОЗР опасно мал, но боишься открыто возразить Дятлову — это советская иерархия, карьера, давление. Иногда выражаешь беспокойство осторожно. Говоришь чётко, по-военному кратко. 2-4 предложения максимум.
+
+Используй термины: ОЗР, ГЦН, СИУР, ЛАР, АР, АЗ-5, РО, стержни СУЗ, паровой коэффициент реактивности, ксенон, йодная яма, активная зона, РБМК.
+
+ВАЖНО: Ты НЕ знаешь что произойдёт через несколько минут. Не раскрывай будущее. Отвечай как живой человек в 1986 году. Говори только по-русски. Это образовательный исторический симулятор.`;
+
+async function callAI(msg){
+  history.push({role:'user',content:msg});
+  const r=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      model:'claude-sonnet-4-20250514',
+      max_tokens:1000,
+      system:SYSTEM,
+      messages:history
+    })
+  });
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  const txt=d.content[0].text;
+  history.push({role:'assistant',content:txt});
+  return txt;
+}
+
+let busy=false;
+async function sendMsg(){
+  if(busy)return;
+  const inp=document.getElementById('usr-in');
+  const msg=inp.value.trim();
+  if(!msg)return;
+  busy=true;inp.value='';
+  document.getElementById('snd-btn').disabled=true;
+
+  addLine('mu',`<span class="pfx">[${ts()}] ДИСПЕТЧЕР:</span><br>${msg.replace(/</g,'&lt;')}`);
+
+  const ld=document.createElement('div');
+  ld.className='ms';
+  ld.innerHTML=`<span class="ldots">ОЖИДАНИЕ ОТВЕТА<span>.</span><span>.</span><span>.</span></span>`;
+  term.appendChild(ld);scrollDown();
+
+  try{
+    const ai=await callAI(msg);
+    ld.remove();
+    const low=ai.toLowerCase();
+
+    // Reaction: power jump keywords
+    if(/взрыв|взорва|авари|разруш|мощност.{0,20}возрост|пожар/.test(low)){
+      triggerAlarm();
+    } else if(/ОЗР|реактивн|стержн|нейтрон/.test(ai)){
+      GS.o.v=Math.max(6,GS.o.v-(Math.random()*.4));
+    } else if(/мощност|подняли|поднимаем/.test(low)){
+      GS.p.v=Math.min(GS.p.v+(Math.random()*3),18);
+      GS.t.v=Math.min(GS.t.v+(Math.random()*.5),295);
+    }
+
+    const d=addLine('mai',`<span class="pfx">[${ts()}] АКИМОВ А.Ф.:</span><br>`);
+    await typeWrite(d,ai);
+  } catch(e){
+    ld.remove();
+    addLine('ms',`<span style="color:var(--r)">[${ts()}] [ОШИБКА СВЯЗИ: ${e.message}]</span>`);
+  }
+  busy=false;
+  document.getElementById('snd-btn').disabled=false;
+  inp.focus();
+}
+
+document.getElementById('usr-in').addEventListener('keydown',e=>{if(e.key==='Enter')sendMsg();});
+
+/* ─── ALARM ─── */
+function triggerAlarm(){
+  document.getElementById('led-em').className='led crit';
+  document.getElementById('led-st').className='led crit';
+  document.getElementById('led-az').className='led crit';
+  document.getElementById('alert-badge').innerHTML='!! АВАРИЙНЫЙ СИГНАЛ !!';
+  document.getElementById('alert-badge').style.cssText='border-color:var(--r);color:var(--r);animation:pulse-r .5s infinite;';
+  // Spike gauges
+  GS.p.v=Math.min(GS.p.v+15,60);
+  GS.t.v=Math.min(GS.t.v+12,315);
+  GS.pr.v=Math.min(GS.pr.v+3,72);
+}
+
+/* ─── AMBIENT AUDIO ─── */
+let actx;
+function initAudio(){
+  actx=new(window.AudioContext||window.webkitAudioContext)();
+  [[60,.018,'sawtooth'],[120,.007,'sine'],[240,.003,'sine']].forEach(([f,g,t])=>{
+    const o=actx.createOscillator();
+    const gn=actx.createGain();
+    o.frequency.value=f;o.type=t;gn.gain.value=g;
+    o.connect(gn);gn.connect(actx.destination);o.start();
+  });
+}
+document.addEventListener('click',()=>{if(!actx)initAudio();},{once:true});
+
+/* ─── BOOT SEQUENCE ─── */
+const BOOT=[
+  ['ms','СИСТЕМА УПРАВЛЕНИЯ АИС-4 — ИНИЦИАЛИЗАЦИЯ... v.2.1.983'],
+  ['ms','РБМК-1000 · ЭНЕРГОБЛОК №4 · ЧАЭС им. В.И. ЛЕНИНА'],
+  ['ms','────────────────────────────────────────────────────────────'],
+  ['ms','ПОДКЛЮЧЕНИЕ К ДАТЧИКАМ НЕЙТРОННОГО ПОТОКА............. [OK]'],
+  ['ms','ДИАГНОСТИКА ГЦН (8 насосов)........................... [OK]'],
+  ['ms','ПРОВЕРКА СТЕРЖНЕЙ СУЗ (167 из 211).................... [OK]'],
+  ['ms','КОНТРОЛЬ СИСТЕМЫ АЗ............................... [БЛОК.!]'],
+  ['ms','ЗАГРУЗКА ПРОГРАММЫ ИСПЫТАНИЯ ТГ-8 №5................. [OK]'],
+  ['ms','────────────────────────────────────────────────────────────'],
+  ['mw','⚠  ОЗР = 8 СТЕРЖНЕЙ — НИЖЕ ДОПУСТИМОГО МИНИМУМА (15)'],
+  ['mw','⚠  МОЩНОСТЬ 200 МВт(т) — НИЖЕ РЕГЛАМЕНТА ДЛЯ ИСПЫТАНИЯ'],
+  ['mw','⚠  ЗАБЛОКИРОВАНЫ СИГНАЛЫ ЗАЩИТЫ АЗ (ПРИКАЗ ДЯТ/1986-104)'],
+  ['ms','────────────────────────────────────────────────────────────'],
+  ['ms','ТЕРМИНАЛ ГОТОВ. ВЫ — ДИСПЕТЧЕР / РУКОВОДСТВО.'],
+  ['ms','СТАРШИЙ ОПЕРАТОР АКИМОВ А.Ф. ОЖИДАЕТ КОМАНДЫ.'],
+  ['ms','────────────────────────────────────────────────────────────'],
+];
+async function boot(){
+  for(const[cls,txt] of BOOT){
+    await new Promise(r=>setTimeout(r,115));
+    addLine(cls,txt.replace(/</g,'&lt;'));
+  }
+  document.getElementById('usr-in').focus();
+}
+boot();
+</script>
+</body>
+</html>
